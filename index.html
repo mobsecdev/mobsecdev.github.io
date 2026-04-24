@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MobSecDev — Flutter Security for App Developers</title>
+  <meta name="description" content="The definitive Flutter security book. OWASP MASVS 2.1, certificate pinning, runtime defence. By A.K. Samy. Coming soon." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300;1,9..144,600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue-deep:   #060F1E;
+      --blue-dark:   #0A1628;
+      --blue-mid:    #0057B7;
+      --blue-bright: #4DA3FF;
+      --blue-pale:   #93C2F8;
+      --gold:        #F0A500;
+      --gold-dim:    #B87D00;
+      --slate:       #1A2840;
+      --text:        #F0F4FC;
+      --text-mid:    #8BA3C4;
+      --text-dim:    #4A6080;
+      --grid:        rgba(0,87,183,0.08);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--blue-deep);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Grid background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Glow blobs ── */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .blob-1 { width: 700px; height: 700px; background: var(--blue-mid); top: -250px; right: -150px; animation: drift 14s ease-in-out infinite alternate; }
+    .blob-2 { width: 450px; height: 450px; background: var(--gold-dim); bottom: -150px; left: -150px; opacity: 0.1; animation: drift 18s ease-in-out infinite alternate-reverse; }
+
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(40px, 30px) scale(1.08); }
+    }
+
+    /* ── Layout ── */
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+
+    /* ── Nav ── */
+    nav {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 40px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .logo {
+      font-family: 'DM Mono', monospace;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--blue-bright);
+      letter-spacing: 0.04em;
+      text-decoration: none;
+    }
+    .logo span { color: var(--text-dim); }
+
+    .nav-links { display: flex; gap: 28px; align-items: center; }
+    .nav-links a {
+      font-size: 13px;
+      color: var(--text-mid);
+      text-decoration: none;
+      letter-spacing: 0.03em;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--blue-bright); }
+
+    .nav-gh {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-mid) !important;
+      border: 1px solid rgba(77,163,255,0.2);
+      padding: 6px 14px;
+      border-radius: 6px;
+      transition: border-color 0.2s, color 0.2s !important;
+    }
+    .nav-gh:hover { border-color: var(--blue-bright) !important; color: var(--blue-bright) !important; }
+
+    /* ── Hero ── */
+    .hero {
+      padding: 90px 0 60px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--gold);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 32px;
+      opacity: 0;
+      animation: fadeUp 0.6s 0.2s ease forwards;
+    }
+    .eyebrow::before, .eyebrow::after {
+      content: '';
+      width: 32px;
+      height: 1px;
+      background: var(--gold);
+      opacity: 0.4;
+    }
+
+    .hero-title {
+      font-family: 'Fraunces', serif;
+      font-size: clamp(38px, 7vw, 72px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+      opacity: 0;
+      animation: fadeUp 0.7s 0.35s ease forwards;
+    }
+
+    .hero-title .accent {
+      color: var(--blue-bright);
+      font-style: italic;
+      font-weight: 300;
+    }
+
+    .hero-sub {
+      font-family: 'Fraunces', serif;
+      font-size: clamp(16px, 3vw, 22px);
+      font-weight: 300;
+      font-style: italic;
+      color: var(--text-mid);
+      margin-bottom: 48px;
+      line-height: 1.5;
+      opacity: 0;
+      animation: fadeUp 0.7s 0.45s ease forwards;
+    }
+
+    /* ── Book mockup ── */
+    .book-wrap {
+      perspective: 900px;
+      display: inline-block;
+      margin-bottom: 60px;
+      opacity: 0;
+      animation: fadeUp 0.8s 0.55s ease forwards;
+    }
+
+    .book {
+      width: 220px;
+      height: 300px;
+      position: relative;
+      transform: rotateY(-20deg) rotateX(4deg);
+      transform-style: preserve-3d;
+      transition: transform 0.5s ease;
+      cursor: pointer;
+    }
+    .book:hover { transform: rotateY(-8deg) rotateX(2deg); }
+
+    .book-face {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(145deg, #0057B7 0%, #003087 55%, #002D56 100%);
+      border-radius: 3px 8px 8px 3px;
+      padding: 28px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow:
+        6px 8px 40px rgba(0,0,0,0.7),
+        inset -3px 0 8px rgba(0,0,0,0.3),
+        0 0 60px rgba(0,87,183,0.25);
+    }
+
+    .book-pattern {
+      position: absolute;
+      inset: 0;
+      border-radius: 3px 8px 8px 3px;
+      background-image: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(255,255,255,0.015) 3px,
+        rgba(255,255,255,0.015) 4px
+      );
+    }
+
+    .book-top { position: relative; z-index: 1; }
+    .book-brand {
+      font-family: 'DM Mono', monospace;
+      font-size: 8px;
+      color: var(--blue-pale);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.8;
+      margin-bottom: 10px;
+    }
+    .book-title-text {
+      font-family: 'Fraunces', serif;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: #fff;
+    }
+    .book-title-text em {
+      display: block;
+      font-style: italic;
+      font-weight: 300;
+      font-size: 13px;
+      color: rgba(255,255,255,0.6);
+      margin-top: 4px;
+    }
+
+    .book-shield {
+      position: relative;
+      z-index: 1;
+      width: 48px;
+      height: 48px;
+      margin: 0 auto;
+    }
+    .book-shield svg { width: 100%; height: 100%; }
+
+    .book-bottom {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .book-author {
+      font-family: 'DM Mono', monospace;
+      font-size: 8px;
+      color: rgba(255,255,255,0.45);
+      letter-spacing: 0.06em;
+    }
+    .book-tags {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+    .book-tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 6px;
+      color: var(--blue-pale);
+      opacity: 0.7;
+      letter-spacing: 0.06em;
+    }
+
+    /* Book spine */
+    .book-spine {
+      position: absolute;
+      left: -14px;
+      top: 0;
+      bottom: 0;
+      width: 14px;
+      background: linear-gradient(to right, #001A3A, #002D56);
+      border-radius: 3px 0 0 3px;
+      transform: rotateY(-90deg) translateX(-7px);
+      transform-origin: right;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .book-spine-text {
+      font-family: 'DM Mono', monospace;
+      font-size: 6px;
+      color: rgba(255,255,255,0.3);
+      letter-spacing: 0.08em;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
+
+    /* ── Tags row ── */
+    .tags {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 56px;
+      opacity: 0;
+      animation: fadeUp 0.7s 0.65s ease forwards;
+    }
+    .tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 4px;
+      border: 1px solid rgba(77,163,255,0.15);
+      color: var(--text-mid);
+      letter-spacing: 0.04em;
+    }
+    .tag.hot {
+      border-color: rgba(77,163,255,0.35);
+      color: var(--blue-bright);
+      background: rgba(77,163,255,0.07);
+    }
+
+    /* ── Waitlist form ── */
+    .waitlist-section {
+      opacity: 0;
+      animation: fadeUp 0.7s 0.75s ease forwards;
+      margin-bottom: 80px;
+    }
+
+    .waitlist-label {
+      font-size: 13px;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-family: 'DM Mono', monospace;
+      margin-bottom: 16px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .form-input {
+      flex: 1;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 14px 18px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      color: #fff;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .form-input::placeholder { color: var(--text-dim); }
+    .form-input:focus {
+      border-color: var(--blue-bright);
+      background: rgba(77,163,255,0.06);
+    }
+
+    .form-btn {
+      background: var(--blue-mid);
+      border: none;
+      border-radius: 8px;
+      padding: 14px 24px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+      white-space: nowrap;
+    }
+    .form-btn:hover { background: var(--blue-bright); transform: translateY(-1px); }
+    .form-btn:active { transform: translateY(0); }
+
+    .form-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .success-msg {
+      display: none;
+      color: var(--blue-bright);
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      margin-top: 12px;
+    }
+
+    /* ── Chapter preview ── */
+    .chapters {
+      border-top: 1px solid rgba(77,163,255,0.1);
+      padding: 64px 0;
+      opacity: 0;
+      animation: fadeUp 0.7s 0.85s ease forwards;
+    }
+
+    .section-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--gold);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 32px;
+      text-align: center;
+    }
+
+    .chapter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .chapter-card {
+      background: rgba(77,163,255,0.04);
+      border: 1px solid rgba(77,163,255,0.1);
+      border-radius: 10px;
+      padding: 16px 18px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .chapter-card:hover {
+      border-color: rgba(77,163,255,0.35);
+      background: rgba(77,163,255,0.08);
+    }
+
+    .ch-num {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--gold);
+      opacity: 0.8;
+      margin-bottom: 6px;
+    }
+    .ch-title {
+      font-size: 13px;
+      font-weight: 400;
+      color: rgba(240,244,252,0.75);
+      line-height: 1.4;
+    }
+    .ch-badge {
+      display: inline-block;
+      margin-top: 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      background: rgba(77,163,255,0.12);
+      color: var(--blue-bright);
+    }
+
+    /* ── Author strip ── */
+    .author-strip {
+      border-top: 1px solid rgba(77,163,255,0.1);
+      padding: 48px 0;
+      text-align: center;
+      opacity: 0;
+      animation: fadeUp 0.7s 0.95s ease forwards;
+    }
+
+    .author-name {
+      font-family: 'Fraunces', serif;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 6px;
+    }
+    .author-handle {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      color: var(--blue-bright);
+      margin-bottom: 16px;
+    }
+    .author-bio {
+      font-size: 14px;
+      color: var(--text-mid);
+      max-width: 500px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid rgba(77,163,255,0.1);
+      padding: 28px 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .footer-left {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a {
+      font-size: 12px;
+      color: var(--text-dim);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--blue-bright); }
+
+    /* ── Animations ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Mobile ── */
+    @media (max-width: 600px) {
+      nav { padding: 20px; }
+      .nav-links { gap: 14px; }
+      .hero { padding: 60px 0 40px; }
+      .form-row { flex-direction: column; }
+      footer { flex-direction: column; gap: 16px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<!-- NAV -->
+<nav>
+  <a href="/" class="logo">mobsec<span>/</span>dev</a>
+  <div class="nav-links">
+    <a href="https://github.com/mobsecdev" target="_blank" class="nav-gh">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+      github
+    </a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="wrap">
+  <section class="hero">
+
+    <div class="eyebrow">Coming Soon — 2025</div>
+
+    <h1 class="hero-title">
+      Flutter <span class="accent">Security</span><br/>for App Developers
+    </h1>
+
+    <p class="hero-sub">
+      OWASP MASVS 2.1 · Certificate Pinning · Runtime Defence<br/>
+      The book that bridges the gap between building Flutter apps and hardening them.
+    </p>
+
+    <!-- Book mockup -->
+    <div class="book-wrap">
+      <div class="book">
+        <div class="book-spine">
+          <span class="book-spine-text">FLUTTER SECURITY · A.K. SAMY</span>
+        </div>
+        <div class="book-face">
+          <div class="book-pattern"></div>
+          <div class="book-top">
+            <div class="book-brand">mobsecdev.com</div>
+            <div class="book-title-text">
+              Flutter Security
+              <em>for App Developers</em>
+            </div>
+          </div>
+          <div class="book-shield">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M24 4L6 12V24C6 33.9 14.1 43.3 24 46C33.9 43.3 42 33.9 42 24V12L24 4Z" fill="rgba(77,163,255,0.15)" stroke="#4DA3FF" stroke-width="1.5"/>
+              <path d="M17 24l5 5 9-9" stroke="#4DA3FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="book-bottom">
+            <div class="book-author">A.K. SAMY</div>
+            <div class="book-tags">
+              <span class="book-tag">MASVS 2.1</span>
+              <span class="book-tag">MASTG</span>
+              <span class="book-tag">OWASP</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tags -->
+    <div class="tags">
+      <span class="tag hot">OWASP MASVS 2.1</span>
+      <span class="tag hot">Flutter 3.x</span>
+      <span class="tag">Certificate Pinning</span>
+      <span class="tag">Secure Storage</span>
+      <span class="tag">Anti-Tampering</span>
+      <span class="tag hot">GDPR · HIPAA · PCI-DSS</span>
+      <span class="tag">Dart Crypto</span>
+      <span class="tag">Pen Testing</span>
+    </div>
+
+    <!-- Waitlist -->
+    <div class="waitlist-section">
+      <p class="waitlist-label">Get notified on launch</p>
+      <div class="form-row">
+        <input type="email" class="form-input" id="emailInput" placeholder="your@email.com" />
+        <button class="form-btn" onclick="handleSubmit()">Notify me</button>
+      </div>
+      <p class="form-note">No spam. One email when the book launches. That's it.</p>
+      <p class="success-msg" id="successMsg">✓ You're on the list. We'll let you know the moment it's live.</p>
+    </div>
+
+  </section>
+
+  <!-- CHAPTERS -->
+  <section class="chapters">
+    <p class="section-label">What's inside — 13 chapters</p>
+    <div class="chapter-grid">
+      <div class="chapter-card">
+        <div class="ch-num">01</div>
+        <div class="ch-title">Why Flutter apps fail security audits</div>
+        <span class="ch-badge">Foundation</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">02</div>
+        <div class="ch-title">MASVS 2.1 + MASTG translated for Flutter</div>
+        <span class="ch-badge">Framework</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">03</div>
+        <div class="ch-title">Threat modeling a Flutter app with STRIDE</div>
+        <span class="ch-badge">Architecture</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">04</div>
+        <div class="ch-title">MASVS-STORAGE — data at rest</div>
+        <span class="ch-badge">Code heavy</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">05</div>
+        <div class="ch-title">MASVS-CRYPTO — cryptography in Dart</div>
+        <span class="ch-badge">Code heavy</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">06</div>
+        <div class="ch-title">MASVS-AUTH — OAuth2, PKCE & Biometrics</div>
+        <span class="ch-badge">Code heavy</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">07</div>
+        <div class="ch-title">MASVS-NETWORK — TLS 1.3 & cert pinning</div>
+        <span class="ch-badge">Code heavy</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">08</div>
+        <div class="ch-title">MASVS-PLATFORM — deep links & IPC</div>
+        <span class="ch-badge">Android + iOS</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">09</div>
+        <div class="ch-title">MASVS-CODE — build hardening & supply chain</div>
+        <span class="ch-badge">DevSecOps</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">10</div>
+        <div class="ch-title">MASVS-RESILIENCE — anti-tampering & Frida detection</div>
+        <span class="ch-badge">Advanced</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">11</div>
+        <div class="ch-title">MASVS-PRIVACY — GDPR, iOS manifests & analytics risks</div>
+        <span class="ch-badge">New in 2024</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">12</div>
+        <div class="ch-title">Pen testing your Flutter app — the developer's playbook</div>
+        <span class="ch-badge">Unique</span>
+      </div>
+      <div class="chapter-card">
+        <div class="ch-num">13</div>
+        <div class="ch-title">Pre-release checklist + compliance mapping</div>
+        <span class="ch-badge">Audit-ready</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- AUTHOR -->
+  <section class="author-strip">
+    <div class="author-name">A.K. Samy</div>
+    <div class="author-handle">@mobsecdev</div>
+    <p class="author-bio">
+      17 years building mobile systems for physical access control and enterprise security. Now bringing that practitioner perspective to the Flutter developer community — because "it compiles to ARM" is not a security strategy.
+    </p>
+  </section>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-left">© 2025 mobsecdev.com · A.K. Samy</div>
+  <div class="footer-links">
+    <a href="https://github.com/mobsecdev" target="_blank">GitHub</a>
+    <a href="mailto:hello@mobsecdev.com">Contact</a>
+  </div>
+</footer>
+
+<script>
+  function handleSubmit() {
+    const email = document.getElementById('emailInput').value;
+    const success = document.getElementById('successMsg');
+    const btn = document.querySelector('.form-btn');
+    if (!email || !email.includes('@')) {
+      document.getElementById('emailInput').style.borderColor = '#E24B4A';
+      setTimeout(() => document.getElementById('emailInput').style.borderColor = '', 1500);
+      return;
+    }
+    btn.textContent = '✓ Done';
+    btn.style.background = '#1D9E75';
+    btn.disabled = true;
+    success.style.display = 'block';
+    // Wire up to Formspree, Netlify Forms, or EmailJS here
+    // fetch('https://formspree.io/f/YOUR_ID', { method:'POST', body: JSON.stringify({email}), headers:{'Content-Type':'application/json'} })
+  }
+
+  document.getElementById('emailInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleSubmit();
+  });
+</script>
+
+</body>
+</html>
